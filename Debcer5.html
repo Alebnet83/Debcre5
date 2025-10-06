@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Debiti/Crediti</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+    background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);
+    min-height:100vh;padding:10px;color:#222
+  }
+  .container{max-width:100%;margin:0 auto;background:#fff;border-radius:15px;box-shadow:0 10px 40px rgba(0,0,0,.3);padding:15px}
+  h1{text-align:center;color:#667eea;margin-bottom:6px;font-size:1.8em}
+
+  /* Top bar: menu + nuovo movimento (collapsed) + undo */
+  .topbar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 12px}
+  .btn{border:none;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+  .btn.primary{background:#667eea;color:#fff}
+  .btn.ghost{background:#eef2ff;color:#334; }
+  .btn.danger{background:#ef4444;color:#fff}
+  .btn.success{background:#10b981;color:#fff}
+  .btn.warn{background:#f59e0b;color:#fff}
+  .btn.small{padding:8px 12px;border-radius:8px;font-size:.85em}
+
+  /* Dropdown menu */
+  .menu{position:relative}
+  .menu > button{background:#4757d0;color:#fff}
+  .menu-list{
+    position:absolute; top:110%; right:0; min-width:220px; background:#fff; border:1px solid #e5e7eb;
+    border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.15); display:none; z-index:20
+  }
+  .menu.open .menu-list{display:block}
+  .menu-item{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer}
+  .menu-item:hover{background:#f3f4f6}
+  .menu-item input[type=file]{display:none}
+
+  /* Saldi grid (cards che si espandono) */
+  .saldi{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media (max-width:720px){ .saldi{grid-template-columns:1fr} }
+  .card{
+    background:linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:#fff; border-radius:12px; padding:12px;
+    box-shadow:0 5px 15px rgba(102,126,234,.3); cursor:pointer; position:relative
+  }
+  .card h3{font-size:.95em;margin-bottom:6px;opacity:.95}
+  .importo{font-size:1.25em;font-weight:800}
+  .expansion{display:none;margin-top:10px;background:#fff;border:2px solid #e5e7eb;border-radius:12px;padding:10px}
+  .card.open + .expansion{display:block}
+
+  /* Dentro espansione */
+  .head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+  .head h4{color:#667eea}
+  .head .actions{display:flex;gap:6px;flex-wrap:wrap}
+  .banner{display:none;background:#fef3c7;border:1px solid #f59e0b;color:#7c4a00;padding:8px;border-radius:8px;margin-bottom:8px}
+  .banner.show{display:block}
+  .list .item{
+    position:relative; background:#fff; border:2px solid #e5e7eb; border-radius:10px; padding:12px; margin-bottom:8px; padding-left:46px
+  }
+  .list .item.sel{border-color:#667eea;background:#f0f4ff}
+  .item .ck{position:absolute;left:10px;top:10px;width:24px;height:24px;accent-color:#667eea;display:none}
+  .mode .item .ck{display:block}
+  .row1{display:flex;justify-content:space-between;align-items:start;margin-bottom:6px}
+  .data{font-size:.85em;color:#666}
+  .pill{font-size:.8em;font-weight:700;padding:2px 8px;border-radius:999px}
+  .pill.dare{background:#d1fae5;color:#065f46}  /* Dare = mi devono (positivo) */
+  .pill.avere{background:#fee2e2;color:#991b1b} /* Avere = devo io (negativo) */
+  .desc{font-weight:700;margin-bottom:6px}
+  .amount{font-size:1.1em;font-weight:800}
+  .amount.dare{color:#10b981}
+  .amount.avere{color:#ef4444}
+  .item .row2{display:flex;justify-content:space-between;align-items:center}
+  .btn-del{background:#ef4444;color:#fff;padding:6px 10px;border-radius:8px;font-size:.85em;border:none;cursor:pointer}
+
+  /* Nuovo movimento (collassato) */
+  .collapsible{display:none}
+  .form{background:#f8f9fa;border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin:12px 0}
+  .form .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .form .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  @media (max-width:720px){ .form .g, .form .g3{grid-template-columns:1fr} }
+  input,select{width:100%;padding:10px;border:2px solid #e0e0e0;border-radius:8px;font-size:16px}
+  input:focus,select:focus{outline:none;border-color:#667eea}
+  .check-inline{display:flex;align-items:center;gap:8px}
+  .hr{height:1px;background:#e5e7eb;margin:10px 0}
+
+  /* Snackbar undo */
+  .snackbar{
+    position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:50;
+    background:#111827;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:none
+  }
+  .snackbar.show{display:flex;gap:10px;align-items:center}
+  .snackbar button{background:#10b981;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>Debiti/Crediti</h1>
+
+    <div class="topbar">
+      <!-- Menu a tendina -->
+      <div class="menu" id="menu">
+        <button class="btn" id="menuBtn">☰ Menu</button>
+        <div class="menu-list" id="menuList">
+          <div class="menu-item" id="mCats">📂 Gestione categorie</div>
+          <label class="menu-item" id="mImportLbl">☁️ Importa JSON
+            <input type="file" id="fileImport" accept="application/json">
+          </label>
+          <div class="menu-item" id="mExport">☁️ Esporta JSON</div>
+          <div class="menu-item" id="mUndo">↶ Annulla ultima azione</div>
+        </div>
+      </div>
+
+      <!-- Nuovo movimento (collapsed) -->
+      <button class="btn primary" id="toggleNew">➕ Nuovo movimento</button>
+    </div>
+
+    <div id="newBox" class="collapsible">
+      <div class="form">
+        <div class="g3">
+          <div>
+            <label style="font-weight:700;color:#667eea;display:block;margin-bottom:6px">Data</label>
+            <div class="check-inline" style="margin-bottom:6px">
+              <input type="checkbox" id="dataOggi" checked><span>Usa oggi</span>
+            </div>
+            <input type="date" id="data">
+          </div>
+          <div>
+            <label style="font-weight:700;color:#667eea;display:block;margin-bottom:6px">Categoria</label>
+            <select id="cat"></select>
+          </div>
+          <div>
+            <label style="font-weight:700;color:#667eea;display:block;margin-bottom:6px">Importo (€)</label>
+            <input type="number" id="imp" step="0.01" placeholder="0.00">
+          </div>
+        </div>
+        <div class="hr"></div>
+        <div class="g">
+          <div>
+            <label style="font-weight:700;color:#667eea;display:block;margin-bottom:6px">Descrizione</label>
+            <input type="text" id="desc" placeholder="Descrizione (es. Bolletta, Anticipo…)">
+          </div>
+          <div style="display:flex;gap:10px;align-items:end">
+            <!-- Dare = mi devono (positivo)  |  Avere = devo io (negativo) -->
+            <button class="btn success" id="btnDare">➕ Aggiungi DARE (mi devono)</button>
+            <button class="btn danger" id="btnAvere">➖ Aggiungi AVERE (devo io)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cards saldi (expand on click) -->
+    <div id="saldi" class="saldi"></div>
+    <div id="expansions"></div>
+  </div>
+
+  <!-- Snackbar Undo -->
+  <div class="snackbar" id="snack">
+    <span id="snackMsg">Azione eseguita.</span>
+    <button id="snackUndo">Annulla</button>
+  </div>
+
+  <!-- Modal categorie -->
+  <div id="modalCats" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:40;padding:20px;overflow:auto">
+    <div style="max-width:520px;margin:40px auto;background:#fff;border-radius:14px;padding:18px">
+      <h2 style="color:#667eea;margin-bottom:12px">Gestione categorie</h2>
+      <div id="catsList"></div>
+      <div class="hr"></div>
+      <div class="g" style="margin-top:10px">
+        <div>
+          <label style="font-weight:700;color:#667eea;display:block;margin-bottom:6px">Nuova categoria (Nome)</label>
+          <input type="text" id="newCatName" placeholder="es. Bollette, Lavoro, Viaggi">
+        </div>
+        <button class="btn primary" id="addCat">➕ Aggiungi</button>
+      </div>
+      <div style="text-align:right;margin-top:12px"><button class="btn ghost" id="closeCats">Chiudi</button></div>
+    </div>
+  </div>
+
+<script>
+/* ====== STORAGE: ops3/cats3 (invariati) ====== */
+const seed = [
+  {id:1704067200000,data:'2025-01-02',descrizione:'Credito iniziale',categoria:'casa',tipo:'dare',importo:50.00}, // DARE positivo
+  {id:1704067200001,data:'2025-01-02',descrizione:'Spesa',categoria:'casa',tipo:'avere',importo:-31.00},       // AVERE negativo
+];
+let ops  = JSON.parse(localStorage.getItem('ops3'))  || seed;
+let cats = JSON.parse(localStorage.getItem('cats3')) || [
+  {id:'mamma',nome:'Mamma',fix:true},
+  {id:'papa',nome:'Papà',fix:true},
+  {id:'compagna',nome:'Compagna',fix:true},
+  {id:'casa',nome:'Casa',fix:true},
+  {id:'giorlo',nome:'Giorlo',fix:true},
+  {id:'bollette',nome:'Bollette',fix:true},
+];
+function save(){ localStorage.setItem('ops3', JSON.stringify(ops)); localStorage.setItem('cats3', JSON.stringify(cats)); }
+
+/* ====== Stato UI ====== */
+let openCat = null;          // quale categoria è espansa
+let sel = {}; let mode = {}; // selezione per categoria
+cats.forEach(c=>{ sel[c.id]=new Set(); mode[c.id]=false; });
+
+/* ====== Undo ====== */
+const undoStack = [];
+function pushUndo(action){ // action: {type, before?, after?}
+  undoStack.push(action);
+  showSnack('Azione eseguita.');
+}
+function undo(){
+  const a = undoStack.pop();
+  if(!a) return;
+  if(a.type==='delete'){
+    // ripristina elementi rimossi
+    ops = a.before.ops;
+  } else if(a.type==='add'){
+    ops = a.before.ops;
+  } else if(a.type==='move'){
+    ops = a.before.ops;
+  } else if(a.type==='cats'){
+    cats = a.before.cats;
+  }
+  save(); render();
+}
+function showSnack(msg){
+  const s = document.getElementById('snack');
+  document.getElementById('snackMsg').textContent = msg || 'Azione eseguita.';
+  s.classList.add('show');
+  clearTimeout(showSnack._t);
+  showSnack._t = setTimeout(()=>s.classList.remove('show'), 5000);
+}
+
+/* ====== Util ====== */
+const esc = s => String(s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const fmt2 = n => Number(n).toFixed(2);
+const slug = (name)=>{
+  const base = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'cat';
+  let id = base, i=2; while(cats.some(c=>c.id===id)) id = `${base}-${i++}`; return id;
+};
+function saldi(){ const s={}; cats.forEach(c=>s[c.id]=0); ops.forEach(o=>{ if(s[o.categoria]!=null) s[o.categoria]+=Number(o.importo||0); }); return s; }
+function byCat(id){ return ops.filter(o=>o.categoria===id).sort((a,b)=> (a.data<b.data?1:-1)); }
+
+/* ====== Backup ====== */
+function exportJSON(){
+  const payload = {version:2, ops, cats, ts:new Date().toISOString()};
+  const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const url = URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download=`debcre-backup-${new Date().toISOString().slice(0,10)}.json`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+function importJSON(file){
+  const fr=new FileReader();
+  fr.onload=()=>{
+    try{
+      const data=JSON.parse(fr.result);
+      if(!data||!Array.isArray(data.ops)||!Array.isArray(data.cats)) throw new Error('Formato non valido');
+      pushUndo({type:'cats', before:{cats:[...cats]}});
+      cats=data.cats;
+      pushUndo({type:'add', before:{ops:[...ops]}});
+      ops=data.ops;
+      sel={}; mode={}; cats.forEach(c=>{ sel[c.id]=new Set(); mode[c.id]=false; });
+      save(); render(); showSnack('Ripristino completato.');
+    }catch(e){ alert('Import fallito: '+e.message); }
+  };
+  fr.readAsText(file);
+}
+
+/* ====== Render ====== */
+function render(){
+  // dropdown close on render
+  document.getElementById('menu').classList.remove('open');
+
+  // saldi cards
+  const s = saldi();
+  const saldiDiv = document.getElementById('saldi');
+  const expDiv = document.getElementById('expansions');
+  saldiDiv.innerHTML = ''; expDiv.innerHTML = '';
+
+  cats.forEach(c=>{
+    const val = Number(s[c.id]||0);
+    // card
+    const card = document.createElement('div');
+    card.className = 'card' + (openCat===c.id?' open':'');
+    card.dataset.cat = c.id;
+    card.innerHTML = `<h3>${esc(c.nome)}</h3><div class="importo">€ ${fmt2(val)}</div>`;
+    saldiDiv.appendChild(card);
+
+    // expansion panel
+    const exp = document.createElement('div');
+    exp.className = 'expansion';
+    exp.dataset.cat = c.id;
+    if(openCat===c.id){ exp.style.display='block'; }
+
+    // header azioni
+    const inCat = byCat(c.id);
+    const totalCat = inCat.reduce((a,b)=>a+Number(b.importo||0),0);
+    const countSel = sel[c.id]?.size || 0;
+    const totalSel = inCat.filter(o=>sel[c.id]?.has(o.id)).reduce((a,b)=>a+Number(b.importo||0),0);
+
+    exp.innerHTML = `
+      <div class="head">
+        <h4>${esc(c.nome)} — Totale: € ${fmt2(totalCat)}</h4>
+        <div class="actions">
+          <button class="btn small warn" data-act="select" data-c="${c.id}">${mode[c.id]?'Esci selezione':'✓ Seleziona'}</button>
+          <button class="btn small" style="background:#25D366;color:#fff" data-act="share" data-t="wh" data-c="${c.id}">WhatsApp</button>
+          <button class="btn small" style="background:#EA4335;color:#fff" data-act="share" data-t="mail" data-c="${c.id}">Email</button>
+          ${mode[c.id]?`<button class="btn small danger" data-act="clearSel" data-c="${c.id}">Svuota selezione</button>`:''}
+        </div>
+      </div>
+      <div class="banner ${mode[c.id]?'show':''}" id="bn-${c.id}">
+        Selezionati: <b id="cnt-${c.id}">${countSel}</b> — Totale selezione: <b id="tot-${c.id}">€ ${fmt2(totalSel)}</b>
+        <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">
+          <label>Sposta in</label>
+          <select id="mv-${c.id}">${cats.map(k=>`<option value="${k.id}">${esc(k.nome)}</option>`).join('')}</select>
+          <button class="btn small success" data-act="move" data-c="${c.id}">Sposta</button>
+          <button class="btn small danger" data-act="delSel" data-c="${c.id}">Elimina selezionati</button>
+          <button class="btn small ghost" data-act="cancel" data-c="${c.id}">Annulla</button>
+        </div>
+      </div>
+      <div class="list ${mode[c.id]?'mode':''}" id="list-${c.id}">
+        ${ inCat.length ? inCat.map(x=>{
+            const checked = sel[c.id]?.has(x.id);
+            return `
+            <div class="item ${checked?'sel':''}" data-id="${x.id}" data-c="${c.id}">
+              <input class="ck" type="checkbox" ${checked?'checked':''}>
+              <div class="row1">
+                <div class="data">${x.data}</div>
+                <div class="pill ${x.tipo}">${x.tipo==='dare'?'Dare (mi devono)':'Avere (devo io)'}</div>
+              </div>
+              <div class="desc">${esc(x.descrizione)}</div>
+              <div class="row2">
+                <div class="amount ${x.tipo}">€ ${fmt2(Math.abs(x.importo))}</div>
+                ${!mode[c.id]?`<button class="btn-del">Elimina</button>`:''}
+              </div>
+            </div>`;
+        }).join(''): `<div style="text-align:center;color:#777;padding:18px">Nessuna operazione.</div>`}
+      </div>
+    `;
+    expDiv.appendChild(exp);
+  });
+
+  wire();
+}
+
+/* ====== Event wiring ====== */
+function wire(){
+  // toggle menu
+  const menu = document.getElementById('menu');
+  document.getElementById('menuBtn').onclick = ()=> menu.classList.toggle('open');
+  document.addEventListener('click', (e)=>{ if(!menu.contains(e.target)) menu.classList.remove('open'); });
+
+  // menu items
+  document.getElementById('mCats').onclick = ()=>{ menu.classList.remove('open'); openCats(); };
+  document.getElementById('mExport').onclick = ()=>{ menu.classList.remove('open'); exportJSON(); };
+  document.getElementById('mUndo').onclick = ()=>{ menu.classList.remove('open'); undo(); };
+  document.getElementById('fileImport').onchange = (e)=>{ const f=e.target.files[0]; if(f) importJSON(f); e.target.value=''; menu.classList.remove('open'); };
+
+  // toggle Nuovo Movimento
+  const newBox = document.getElementById('newBox');
+  document.getElementById('toggleNew').onclick = ()=>{
+    newBox.style.display = newBox.style.display==='block' ? 'none' : 'block';
+  };
+
+  // data oggi
+  const d = document.getElementById('data');
+  const oggi = document.getElementById('dataOggi');
+  if(oggi){
+    oggi.onchange = function(){
+      if(this.checked){ d.valueAsDate=new Date(); d.disabled=true; } else { d.disabled=false; }
+    };
+    d.valueAsDate = new Date();
+  }
+
+  // categoria select
+  const catSel = document.getElementById('cat');
+  catSel.innerHTML = cats.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('');
+
+  // add op
+  document.getElementById('btnDare').onclick  = ()=>addOp('dare');   // positivo
+  document.getElementById('btnAvere').onclick = ()=>addOp('avere');  // negativo
+
+  // click card -> expand/collapse esclusivo
+  document.querySelectorAll('.card').forEach(card=>{
+    card.onclick = ()=>{
+      const id = card.dataset.cat;
+      openCat = (openCat===id) ? null : id;
+      render();
+      // quando apro, porto la card in vista
+      if(openCat===id) setTimeout(()=>card.scrollIntoView({behavior:'smooth',block:'start'}),50);
+    };
+  });
+
+  // azioni espansione
+  document.querySelectorAll('[data-act]').forEach(b=>{
+    const act = b.dataset.act, c = b.dataset.c, t=b.dataset.t;
+    b.onclick = ()=>{
+      if(act==='select'){ mode[c]=!mode[c]; if(!mode[c]) sel[c].clear(); render(); }
+      else if(act==='clearSel'){ sel[c].clear(); render(); }
+      else if(act==='cancel'){ sel[c].clear(); mode[c]=false; render(); }
+      else if(act==='move'){ const to=document.getElementById('mv-'+c).value; moveSelected(c,to); }
+      else if(act==='delSel'){ deleteSelected(c); }
+      else if(act==='share'){ share(c,t); }
+    };
+  });
+
+  // righe lista
+  document.querySelectorAll('.item').forEach(row=>{
+    row.onclick = (e)=>{
+      const c=row.dataset.c, id=Number(row.dataset.id);
+      if(!mode[c]) return;
+      // toggle selezione
+      if(sel[c].has(id)) sel[c].delete(id); else sel[c].add(id);
+      updateBanner(c);
+      row.classList.toggle('sel', sel[c].has(id));
+      const ck=row.querySelector('.ck'); if(ck) ck.checked = sel[c].has(id);
+    };
+    const del=row.querySelector('.btn-del');
+    if(del) del.onclick = (e)=>{
+      e.stopPropagation();
+      const c=row.dataset.c, id=Number(row.dataset.id);
+      const beforeOps=[...ops];
+      if(!confirm('Eliminare questa operazione?')) return;
+      ops = ops.filter(o=>o.id!==id);
+      pushUndo({type:'delete', before:{ops:beforeOps}});
+      save(); render();
+    };
+  });
+}
+
+function updateBanner(c){
+  const arr = byCat(c);
+  const tot = arr.filter(o=>sel[c].has(o.id)).reduce((a,b)=>a+Number(b.importo||0),0);
+  const cnt = sel[c].size;
+  const cntEl=document.getElementById('cnt-'+c);
+  const totEl=document.getElementById('tot-'+c);
+  if(cntEl) cntEl.textContent = cnt;
+  if(totEl) totEl.textContent = '€ ' + fmt2(tot);
+}
+
+/* ====== Share (riga per riga + totale) ====== */
+function share(c,t){
+  const arr = byCat(c).filter(o=>sel[c].has(o.id));
+  if(!arr.length){ alert('Seleziona almeno una voce.'); return; }
+  const catName = (cats.find(k=>k.id===c)?.nome || c).toUpperCase();
+  const oggi = new Date().toLocaleDateString('it-IT');
+  const tot = arr.reduce((a,b)=>a+Number(b.importo||0),0);
+
+  const righe = arr.map(x=>{
+    const segno = x.tipo==='dare' ? '+' : '−';
+    const d = new Date(x.data).toLocaleDateString('it-IT');
+    return `${segno} € ${fmt2(Math.abs(x.importo))} | ${d} | ${x.descrizione}`;
+  }).join('\n');
+
+  const header = `${catName} — selezione del ${oggi}`;
+  const body = `${header}\n${'='.repeat(header.length)}\n${righe}\n\nTotale selezione: € ${fmt2(tot)}`;
+  const enc = encodeURIComponent(body);
+  if(t==='wh') window.open(`https://wa.me/?text=${enc}`,'_blank');
+  else window.location.href = `mailto:?subject=${encodeURIComponent(catName+' — Totale selezione € '+fmt2(tot))}&body=${enc}`;
+
+  sel[c].clear(); mode[c]=false; render();
+}
+
+/* ====== CRUD ====== */
+function addOp(tipo){
+  const d=document.getElementById('data').value;
+  const desc=document.getElementById('desc').value.trim();
+  const c=document.getElementById('cat').value;
+  let imp=parseFloat(document.getElementById('imp').value);
+  if(!d || !desc || !Number.isFinite(imp) || imp<=0){ alert('Compila data, descrizione e importo (> 0).'); return; }
+  imp=Math.abs(imp);
+  // Dare = positivo; Avere = negativo
+  const importo = (tipo==='dare') ? imp : -imp;
+
+  const beforeOps=[...ops];
+  ops.push({id:Date.now(), data:d, descrizione:desc, categoria:c, tipo, importo});
+  pushUndo({type:'add', before:{ops:beforeOps}});
+  save();
+
+  // reset soft
+  document.getElementById('desc').value='';
+  document.getElementById('imp').value='';
+  if(document.getElementById('dataOggi').checked) document.getElementById('data').valueAsDate=new Date();
+  render();
+}
+
+function deleteSelected(c){
+  if(!sel[c].size) return;
+  if(!confirm(`Eliminare ${sel[c].size} operazione/i selezionata/e?`)) return;
+  const beforeOps=[...ops];
+  const ids = new Set(sel[c]);
+  ops = ops.filter(o=> !(o.categoria===c && ids.has(o.id)));
+  pushUndo({type:'delete', before:{ops:beforeOps}});
+  sel[c].clear(); save(); render();
+}
+
+function moveSelected(from,to){
+  if(from===to || !sel[from].size) return;
+  const beforeOps=[...ops];
+  ops.forEach(o=>{ if(o.categoria===from && sel[from].has(o.id)) o.categoria=to; });
+  pushUndo({type:'move', before:{ops:beforeOps}});
+  sel[from].clear(); save(); openCat=to; render();
+}
+
+/* ====== Categorie ====== */
+function openCats(){
+  const m=document.getElementById('modalCats'); m.style.display='block';
+  const list=document.getElementById('catsList');
+  list.innerHTML = cats.map(c=>`
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:#f8f9fa;border-radius:10px;margin-bottom:8px">
+      <div style="font-weight:700">${esc(c.nome)}</div>
+      ${c.fix?'':`<button class="btn danger small" data-del="${c.id}">Elimina</button>`}
+    </div>
+  `).join('');
+  list.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.del;
+    const beforeCats=[...cats];
+    cats=cats.filter(x=>x.id!==id);
+    const fallback=cats[0]?.id;
+    ops.forEach(o=>{ if(o.categoria===id) o.categoria=fallback; });
+    pushUndo({type:'cats', before:{cats:beforeCats}});
+    save(); openCat=fallback; render(); openCats(); // refresh modal
+  });
+  document.getElementById('closeCats').onclick=()=> m.style.display='none';
+  document.getElementById('addCat').onclick=()=>{
+    const name=document.getElementById('newCatName').value.trim();
+    if(!name){ alert('Inserisci il nome.'); return; }
+    const id=slug(name);
+    const beforeCats=[...cats];
+    cats.push({id, nome:name});
+    sel[id]=new Set(); mode[id]=false;
+    pushUndo({type:'cats', before:{cats:beforeCats}});
+    save(); document.getElementById('newCatName').value=''; render(); openCats();
+  };
+}
+
+/* ====== Boot ====== */
+document.getElementById('snackUndo').onclick = ()=>{ document.getElementById('snack').classList.remove('show'); undo(); };
+render();
+</script>
+</body>
+</html>
